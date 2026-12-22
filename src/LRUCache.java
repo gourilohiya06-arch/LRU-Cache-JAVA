@@ -1,6 +1,11 @@
 import java.util.HashMap;
 import java.util.Map;
 public class LRUCache<K, V> implements Cache<K, V> {
+
+    private long hitCount;
+    private long missCount;
+    private long evictionCount;
+
     private static class Node<K, V>{
         private final K key;
         private V value;
@@ -62,9 +67,11 @@ public class LRUCache<K, V> implements Cache<K, V> {
         Node<K, V> node = cache.get(key);
 
         if(node == null){
+            missCount++;
             return null;
         }
 
+        hitCount++;
         moveToFront(node);
 
         return node.value;
@@ -91,6 +98,29 @@ public class LRUCache<K, V> implements Cache<K, V> {
 
             removeNode(lruNode);
             cache.remove(lruNode.key);
+            evictionCount++;
         }
+    }
+
+    public long getHitCount(){
+        return hitCount;
+    }
+
+    public long getMissCount(){
+        return missCount;
+    }
+
+    public long getEvictionCount(){
+        return evictionCount;
+    }
+
+    public double getHitRate() {
+        long totalRequests = hitCount + missCount;
+
+        if (totalRequests == 0) {
+            return 0.0;
+        }
+
+        return (double) hitCount / totalRequests * 100;
     }
 }
