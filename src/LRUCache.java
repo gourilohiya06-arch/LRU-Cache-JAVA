@@ -78,7 +78,8 @@ public class LRUCache<K, V> implements Cache<K, V> {
     }
 
     @Override
-            public void put(K key, V value){
+    public void put(K key, V value){
+
         Node<K, V> existingNode = cache.get(key);
 
         if(existingNode != null){
@@ -98,6 +99,23 @@ public class LRUCache<K, V> implements Cache<K, V> {
 
             removeNode(lruNode);
             cache.remove(lruNode.key);
+            evictionCount++;
+        }
+    }
+
+    public void setCapacity(int newCapacity){
+        if(newCapacity <= 0){
+            throw new IllegalArgumentException("Capacity must be positive");
+        }
+
+        capacity = newCapacity;
+
+        while(cache.size() > capacity){
+            Node<K, V> lruNode = tail.prev;
+
+            removeNode(lruNode);
+            cache.remove(lruNode.key);
+
             evictionCount++;
         }
     }
