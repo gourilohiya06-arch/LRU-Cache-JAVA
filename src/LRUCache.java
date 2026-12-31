@@ -5,10 +5,13 @@ public class LRUCache<K, V> implements Cache<K, V> {
     private long hitCount;
     private long missCount;
     private long evictionCount;
+    private long expirationCount;
 
     private static class Node<K, V>{
         private final K key;
         private V value;
+        private long expiryTime;
+        private boolean neverExpires = true;
 
         private Node<K, V> prev;
         private Node<K, V> next;
@@ -62,11 +65,25 @@ public class LRUCache<K, V> implements Cache<K, V> {
         addToFront(node);
     }
 
+    private boolean isExpired(Node<K, V> node){
+
+        return !node.neverExpires &&
+                System.currentTimeMillis() >= node.expiryTime;
+    }
+
     @Override
-    public V get(K key){
+    public synchronized V get(K key){
         Node<K, V> node = cache.get(key);
 
         if(node == null){
+            missCount++;
+            return null;
+        }
+
+        if(isExpired(node)){
+            removeNode(node);
+            cache.remove(key);
+            expirationCount++;
             missCount++;
             return null;
         }
@@ -78,17 +95,38 @@ public class LRUCache<K, V> implements Cache<K, V> {
     }
 
     @Override
-    public void put(K key, V value){
+    public synchronized void put(K key, V value, long ttlSeconds){
+
+        if(ttlSeconds < 0){
+            throw new IllegalArgumentException("TTL cannot be negative");
+        }
+
+        long expiryTime = 0;
+        boolean neverExpires = (ttlSeconds == 0);
+
+        if(ttlSeconds > 0){
+            long currentTime = System.currentTimeMillis();
+
+            if(ttlSeconds <= (Long.MAX_VALUE - currentTime) / 1000){
+                expiryTime = currentTime + (ttlSeconds * 1000);
+            }else{
+                neverExpires = true;
+            }
+        }
 
         Node<K, V> existingNode = cache.get(key);
 
         if(existingNode != null){
             existingNode.value = value;
+            existingNode.expiryTime = expiryTime;
+            existingNode.neverExpires = neverExpires;
             moveToFront(existingNode);
             return;
         }
 
         Node<K, V> newNode = new Node<>(key, value);
+        newNode.expiryTime = expiryTime;
+        newNode.neverExpires = neverExpires;
 
         cache.put(key, newNode);
         addToFront(newNode);
@@ -103,7 +141,7 @@ public class LRUCache<K, V> implements Cache<K, V> {
         }
     }
 
-    public void setCapacity(int newCapacity){
+    public synchronized void setCapacity(int newCapacity){
         if(newCapacity <= 0){
             throw new IllegalArgumentException("Capacity must be positive");
         }
@@ -120,19 +158,18 @@ public class LRUCache<K, V> implements Cache<K, V> {
         }
     }
 
-    public long getHitCount(){
+    public synchronized long getHitCount(){
         return hitCount;
     }
-
-    public long getMissCount(){
+    public synchronized long getMissCount(){
         return missCount;
     }
-
-    public long getEvictionCount(){
+    public synchronized long getEvictionCount(){
         return evictionCount;
     }
+    public synchronized long getExpirationCount(){return expirationCount;}
 
-    public double getHitRate() {
+    public synchronized double getHitRate() {
         long totalRequests = hitCount + missCount;
 
         if (totalRequests == 0) {
@@ -140,5 +177,9 @@ public class LRUCache<K, V> implements Cache<K, V> {
         }
 
         return (double) hitCount / totalRequests * 100;
+    }
+
+    public synchronized int size() {
+        return cache.size();
     }
 }

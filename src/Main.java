@@ -1,50 +1,43 @@
 public class Main{
-    public static void main(String[] args){
+    public static void main(String[] args) throws InterruptedException {
 
-        LRUCache<Integer, String> cache = new LRUCache<>(3);
+        LRUCache<Integer, String> cache = new LRUCache<>(5);
 
-        cache.put(1, "Apple");
-        cache.put(2, "Banana");
-        cache.put(3, "Mango");
+        Runnable task1 = () -> {
+            for(int i = 1; i <= 1000; i++){
+                cache.put(i, "Value" + i, 0);
+                cache.get(i);
+            }
 
-        cache.get(1);
-        cache.get(2);
-        cache.get(4);
+            System.out.println("Thread 1 completed");
+        };
 
-        cache.put(4, "Orange");
+        Runnable task2 = () -> {
+            for(int i = 1001; i <= 2000; i++){
+                cache.put(i, "Value" + i, 0);
+                cache.get(i);
+            }
 
-        cache.get(3);
-        cache.get(5);
+            System.out.println("Thread 2 completed");
+        };
 
-        System.out.println("Cache Statistics");
-        System.out.println("-----------------");
+        Thread t1 = new Thread(task1);
+        Thread t2 = new Thread(task2);
+
+        t1.start();
+        t2.start();
+
+        t1.join();
+        t2.join();
+
+        System.out.println("Both threads have finished execution");
+
+        System.out.println("Cache size: " + cache.size());
 
         System.out.println("Hits: " + cache.getHitCount());
         System.out.println("Misses: " + cache.getMissCount());
         System.out.println("Evictions: " + cache.getEvictionCount());
-
         System.out.println("Hit Rate: " + cache.getHitRate() + "%");
-
-        System.out.println("\nIncreasing capacity to 5...");
-        cache.setCapacity(5);
-
-        System.out.println("Increasing capacity successful.");
-
-        System.out.println("\nDecreasing capacity to 2...");
-        cache.setCapacity(2);
-
-        System.out.println("Decreasing capacity successful.");
-
-        System.out.println("Evictions: " + cache.getEvictionCount());
-
-        System.out.println("\nTesting cache after resizing...");
-
-        cache.get(4);
-        cache.put(5, "Grapes");
-        cache.get(2);
-
-        System.out.println("Hits: " + cache.getHitCount());
-        System.out.println("Misses: " + cache.getMissCount());
-        System.out.println("Evictions: " + cache.getEvictionCount());
+        System.out.println("Expirations: " + cache.getExpirationCount());
     }
 }
